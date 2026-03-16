@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Formulario Reconstrucción Histórica</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background: #000a6b;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    .corp-form {
+      background: #0c4a99;
+      border: 1px solid rgba(255,255,255,0.22);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
+    }
+
+    .corp-title {
+      color: #ffffff;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+
+    .corp-label {
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .corp-input {
+      width: 100%;
+      height: 48px;
+      background: #0c4a99;
+      border: 1px solid rgba(255,255,255,0.28);
+      color: #ffffff;
+      padding: 0 14px;
+      font-size: 15px;
+    }
+
+    .corp-input::placeholder {
+      color: rgba(255,255,255,0.65);
+    }
+
+    .corp-input:focus {
+      outline: none;
+      border-color: rgba(255,255,255,0.95);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.95);
+    }
+
+    .corp-help {
+      color: rgba(255,255,255,0.75);
+      font-size: 12px;
+      margin-top: 6px;
+    }
+
+    .corp-btn {
+      min-height: 42px;
+      padding: 0 22px;
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.75);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .corp-btn:hover {
+      background: rgba(255,255,255,0.08);
+    }
+
+    .corp-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .corp-status {
+      color: rgba(255,255,255,0.88);
+      font-size: 13px;
+    }
+
+    .corp-result {
+      width: 100%;
+      min-height: 140px;
+      background: #083b7a;
+      border: 1px solid rgba(255,255,255,0.22);
+      color: #ffffff;
+      padding: 14px;
+      font-size: 12px;
+      white-space: pre-wrap;
+      overflow-wrap: break-word;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+  <form id="gpForm" class="corp-form w-full max-w-2xl px-8 py-10 space-y-8">
+    <div>
+      <h2 class="corp-title text-3xl">Reconstrucción Histórica</h2>
+      <p class="text-white/80 text-sm mt-2">
+        Ingrese los parámetros para generar el reporte.
+      </p>
+    </div>
+
+    <div>
+      <h3 class="corp-title text-2xl">Características Generales:</h3>
+    </div>
+
+    <div>
+      <label for="objectids" class="corp-label block text-xl mb-3">
+        IDs Históricos:
+      </label>
+      <input
+        id="objectids"
+        name="objectids"
+        type="text"
+        placeholder="Ej: 7 o 7,12,13"
+        class="corp-input"
+        required
+      />
+      <p class="corp-help">Ingrese uno o varios OBJECTID separados por coma.</p>
+    </div>
+
+    <div>
+      <label for="correos" class="corp-label block text-xl mb-3">
+        Correos adicionales:
+      </label>
+      <input
+        id="correos"
+        name="correos"
+        type="text"
+        placeholder="correo1@dominio.com, correo2@dominio.com"
+        class="corp-input"
+      />
+      <p class="corp-help">Parámetro opcional. Separar correos por coma.</p>
+    </div>
+
+    <div class="flex items-center gap-4 pt-2">
+      <button
+        type="submit"
+        id="submitBtn"
+        class="corp-btn"
+      >
+        Ejecutar
+      </button>
+      <span id="status" class="corp-status"></span>
+    </div>
+
+    <pre id="result" class="corp-result">Esperando ejecución...</pre>
+  </form>
+
+  <script>
+    const GP_SUBMIT_JOB_URL = "https://tecgisdev.tecna-ice.com/server/rest/services/OCENSA_REPORTE/GP_Reconstruccion_Historica/GPServer/Reconstruir%20Reportes%20Hist%C3%B3ricos/submitJob";
+
+    const form = document.getElementById("gpForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const statusEl = document.getElementById("status");
+    const resultEl = document.getElementById("result");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const objectids = document.getElementById("objectids").value.trim();
+      const correos = document.getElementById("correos").value.trim();
+
+      if (!objectids) {
+        statusEl.textContent = "Debe ingresar al menos un ID.";
+        return;
+      }
+
+      submitBtn.disabled = true;
+      statusEl.textContent = "Enviando...";
+      resultEl.textContent = "Procesando solicitud...";
+
+      try {
+        const params = new URLSearchParams();
+        params.append("f", "json");
+        params.append("objectids", objectids);
+
+        if (correos) {
+          params.append("correos_adicionales", correos);
+        }
+
+        const response = await fetch(GP_SUBMIT_JOB_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          body: params.toString()
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || data.error) {
+          throw new Error(data?.error?.message || "Error al ejecutar el geoproceso.");
+        }
+
+        statusEl.textContent = "Job enviado correctamente.";
+        resultEl.textContent = JSON.stringify(data, null, 2);
+
+      } catch (error) {
+        statusEl.textContent = "Error.";
+        resultEl.textContent = JSON.stringify({
+          error: error.message
+        }, null, 2);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+
+</body>
+</html>
